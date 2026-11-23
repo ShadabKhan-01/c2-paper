@@ -1,0 +1,17 @@
+run_id: c2_run01
+data_dir: data
+out_dir: outputs            # Colab passes --out <Drive folder>
+vocab:
+  path: data/vocab/icd10cm_2024.jsonl
+  billable_only: true       # V = the CDC "codes" file (74,044 codes); category headers are not codes
+standard: {n_notes: 300, seed: 2027, implicit_rate: 0.45, max_words: 200}
+stress: {notes_per_length: 60, lengths: [3, 4, 5, 6, 7], codes_per_note: [1, 2, 3], seed: 2027}
+split: {dev_fraction: 0.30, seed: 2027}
+models:
+  llama3: {hf_id: meta-llama/Meta-Llama-3-8B-Instruct, display: LLaMA-3-8B-Instruct, short: LLaMA-3}
+  biomistral: {hf_id: BioMistral/BioMistral-7B, display: BioMistral-7B, short: BioMistral}
+quantisation: {type: nf4, compute_dtype: float16, double_quant: true}
+decoding: {max_new_tokens: 200, num_beams: 4}
+bootstrap: {B: 1000, seed: 42, ci: 0.95}
+holm_alpha: 0.05
+tree_test: {n_negative: 1000, seed: 7}

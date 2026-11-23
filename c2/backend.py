@@ -1,0 +1,188 @@
+"""Model backends. torch/transformers are imported only inside HFBackend."""
+
+from __future__ import annotations
+
+import logging
+import random
+import time
+from dataclasses import asdict, dataclass
+from typing import Any
+
+from c2.tree import CodeTree
+from c2.utils import sha256_text
+
+logger = logging.getLogger(__name__)
+
+TURN_END = ("<|eot_id|>", "<|im_end|>", "<end_of_turn>")
+
+
+@dataclass
+class GenOut:
+    text: str
+    prompt_tokens: int
+    gen_tokens: int
+    hit_cap: bool
+    seconds: float
+
+    def as_dict(self) -> dict:
+        return asdict(self)
+
+
+class HFBackend:
+    """4-bit Hugging Face model on a GPU (batch size 1, so times are per note)."""
+
+    name = "hf"
+
+    def __init__(self, hf_id: str, quant: dict) -> None:
+        self.hf_id, self.quant = hf_id, quant
+        self.model: Any = None
+        self.tok: Any = None
+        self.eos_ids: list[int] = []
+
+    def load_tokenizer(self) -> None:
+        from transformers import AutoTokenizer
+
+        self.tok = AutoTokenizer.from_pretrained(self.hf_id)
+        if self.tok.pad_token_id is None:
+            self.tok.pad_token_id = self.tok.eos_token_id
+        vocab = self.tok.get_vocab()
+        self.eos_ids = [self.tok.eos_token_id]
+        for t in TURN_END:
+            if t in vocab and vocab[t] not in self.eos_ids:
+                self.eos_ids.append(vocab[t])
+
+    def load(self) -> None:
+        import torch
+        from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+
+        if not torch.cuda.is_available():
+            raise RuntimeError("No GPU. In Colab: Runtime > Change runtime type > T4 GPU.")
+        self.load_tokenizer()
+        self.model = AutoModelForCausalLM.from_pretrained(
+            self.hf_id,
+            quantization_config=BitsAndBytesConfig(
+                load_in_4bit=True,
+                bnb_4bit_quant_type=self.quant["type"],
+                bnb_4bit_compute_dtype=getattr(torch, self.quant["compute_dtype"]),
+                bnb_4bit_use_double_quant=self.quant["double_quant"],
+            ),
+            device_map="auto",
+            use_safetensors=True,
+        )
+        self.model.eval()
+
+    # ------------------------------------------------------------- tokenizer side
+
+    def encode(self, texts: list[str]) -> list[list[int]]:
+        return self.tok(texts, add_special_tokens=False)["input_ids"]
+
+    def decode(self, ids: list[int]) -> str:
+        return self.tok.decode(ids, skip_special_tokens=True)
+
+    def format_chat(self, prompt: str) -> str:
+        """Full prompt text, including the begin-of-sequence token when there is one."""
+        if getattr(self.tok, "chat_template", None):
+            return self.tok.apply_chat_template(
+                [{"role": "user", "content": prompt}], tokenize=False, add_generation_prompt=True
+            )
+        return (self.tok.bos_token or "") + f"[INST] {prompt} [/INST]"
+
+    def build_tree(self, codes: list[str]) -> CodeTree:
+        return CodeTree.build(codes, self.encode, self.eos_ids, self.format_chat("x"))
+
+    # ----------------------------------------------------------------- generation
+
+    def generate(self, prompt: str, max_new_tokens: int, tree: CodeTree | None = None,
+                 num_beams: int = 1) -> GenOut:
+        import torch
+
+        # The chat text already starts with the begin token, so none is added here.
+        enc = self.tok(self.format_chat(prompt), return_tensors="pt", add_special_tokens=False)
+        enc = {k: v.to(self.model.device) for k, v in enc.items()
+               if k in ("input_ids", "attention_mask")}
+        n_prompt = enc["input_ids"].shape[1]
+        extra: dict[str, Any] = {}
+        if tree is not None:
+            extra["prefix_allowed_tokens_fn"] = tree.hook(n_prompt)
+        t0 = time.perf_counter()
+        with torch.no_grad():
+            out = self.model.generate(
+                **enc, do_sample=False, num_beams=num_beams, max_new_tokens=max_new_tokens,
+                eos_token_id=self.eos_ids, pad_token_id=self.tok.pad_token_id,
+                temperature=None, top_p=None, top_k=None, repetition_penalty=1.0,
+                return_dict_in_generate=True, **extra,
+            )
+        seconds = time.perf_counter() - t0
+        ids = out.sequences[0, n_prompt:].tolist()
+        for i, t in enumerate(ids):
+            if t in self.eos_ids:
+                ids = ids[:i + 1]       # drop padding after the end token
+                break
+        ended = bool(ids) and ids[-1] in self.eos_ids
+        return GenOut(self.decode(ids), n_prompt, len(ids),
+                      not ended and len(ids) >= max_new_tokens, seconds)
+
+    def info(self) -> dict:
+        import bitsandbytes
+        import torch
+        import transformers
+
+        return {
+            "hf_id": self.hf_id, "gpu": torch.cuda.get_device_name(0),
+            "revision": getattr(self.model.config, "_commit_hash", None),
+            "torch": torch.__version__, "transformers": transformers.__version__,
+            "bitsandbytes": bitsandbytes.__version__, "quantisation": self.quant,
+        }
+
+
+class MockBackend:
+    """CPU stand-in for tests: one character = one token. Its output is never a result."""
+
+    name = "mock"
+
+    def __init__(self, vocab_codes: list[str]) -> None:
+        self.codes = vocab_codes
+        self.eos_ids = [0]
+
+    def load_tokenizer(self) -> None: ...
+
+    def load(self) -> None: ...
+
+    def encode(self, texts: list[str]) -> list[list[int]]:
+        return [[ord(ch) for ch in t] for t in texts]
+
+    def decode(self, ids: list[int]) -> str:
+        return "".join(chr(t) for t in ids if t != 0)
+
+    def build_tree(self, codes: list[str]) -> CodeTree:
+        return CodeTree.build(codes, self.encode, self.eos_ids, "[/INST]")
+
+    def generate(self, prompt: str, max_new_tokens: int, tree: CodeTree | None = None,
+                 num_beams: int = 1) -> GenOut:
+        rng = random.Random(sha256_text(f"{prompt}|{num_beams}|{tree is not None}"))
+        ids: list[int] = []
+        if tree is None:
+            lines = []
+            for _ in range(rng.randint(1, 4)):
+                c = rng.choice(self.codes)
+                if rng.random() < 0.5:
+                    c = c[:-1] + rng.choice("0123456789")
+                lines.append(c)
+            ids = [ord(ch) for ch in "\n".join(lines)][:max_new_tokens - 1] + [0]
+        else:
+            while len(ids) < max_new_tokens:
+                allowed = tree.allowed(ids)
+                stop = ids.count(10) >= 2 and 0 in allowed
+                ids.append(0 if stop else rng.choice([a for a in allowed if a != 0] or [0]))
+                if ids[-1] == 0:
+                    break
+        return GenOut(self.decode(ids), len(prompt), len(ids), ids[-1] != 0, 0.01)
+
+    def info(self) -> dict:
+        return {"hf_id": "mock", "gpu": "mock"}
+
+
+def make_backend(kind: str, cfg: dict, model: str, vocab_codes: list[str]):
+    if kind == "mock":
+        return MockBackend(vocab_codes)
+    return HFBackend(cfg["models"][model]["hf_id"], cfg["quantisation"])
