@@ -56,7 +56,7 @@ class HFBackend:
         from transformers import AutoModelForCausalLM, BitsAndBytesConfig
 
         if not torch.cuda.is_available():
-            raise RuntimeError("No GPU. In Colab: Runtime > Change runtime type > T4 GPU.")
+            raise RuntimeError("No GPU. Kaggle: Settings > Accelerator > GPU T4 x2.")
         self.load_tokenizer()
         self.model = AutoModelForCausalLM.from_pretrained(
             self.hf_id,

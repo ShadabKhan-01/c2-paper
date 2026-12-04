@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import time
 from pathlib import Path
 from statistics import mean
 
@@ -99,11 +100,15 @@ def cmd_run(args, cfg, vocab) -> int:
     tree = b.build_tree(vocab.codes) if {"D4", "D5"} & set(modes) else None
     write_json(args.out / f"meta_{args.model}.json", b.info())
     b.generate(coding_prompt("warm-up"), 8)               # not recorded
+    deadline = time.time() + 60 * args.max_minutes if args.max_minutes else None
     for s in sets:
         for mode in sorted(modes, key=GEN_MODES.index):
             run_mode(b, cfg, vocab, vocab_hash, tree, args.out, args.model, s, mode,
-                     args.split, args.limit)
-    print(f"Done: {args.model}, sets {sets}, modes {modes}, split {args.split}")
+                     args.split, args.limit, deadline)
+    if deadline and time.time() > deadline:
+        print(f"STOPPED AT TIME LIMIT: {args.model}. Run again to continue.")
+    else:
+        print(f"Done: {args.model}, sets {sets}, modes {modes}, split {args.split}")
     return 0
 
 
@@ -161,13 +166,14 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="c2")
     ap.add_argument("command", choices=list(COMMANDS))
     ap.add_argument("--config", default="configs/c2.yaml")
-    ap.add_argument("--out", type=Path, help="run folder (Google Drive on Colab)")
+    ap.add_argument("--out", type=Path, help="run folder (/kaggle/working/c2_run01 on Kaggle)")
     ap.add_argument("--model")
     ap.add_argument("--backend", choices=("hf", "mock"), default="hf")
     ap.add_argument("--set", choices=(*SETS, "both"), default="both")
     ap.add_argument("--modes", default=",".join(GEN_MODES))
     ap.add_argument("--split", choices=("dev", "test", "all"), default="test")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--max-minutes", type=float, help="stop generation cleanly after this")
     args = ap.parse_args(argv)
     cfg = load_config(args.config)
     args.out = args.out or Path(cfg["out_dir"]) / cfg["run_id"]

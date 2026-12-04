@@ -8,16 +8,24 @@ numbers. It uses no result of any other study.
 
 ## Run it
 
-Needed once: a Colab secret `HF_TOKEN`, and the licence accepted on the
-[LLaMA-3 page](https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct) with the same account.
+Runs on Kaggle with `notebooks/c2_kaggle.ipynb`. Both models run at the same time, one per GPU.
 
-1. Open `notebooks/01_run_model.ipynb` on a **T4 GPU** runtime. Set `MODEL` in Cell 1.
-2. Run Cells 1-5. Cell 3 must show no failed and no skipped test and print `tests PASSED`, Cell 4 `SELFCHECK PASSED`. In Cell 5 check
-   that few outputs hit the token cap (see decision 5 below).
-3. Run Cells 6 and 7. After a disconnect: Cells 1-3, then the cell that stopped.
-4. Repeat with the other model.
-5. Open `notebooks/02_analysis.ipynb` on a **CPU** runtime and run its cell. Results are in
-   `RUN/reports/`.
+Needed once:
+- the licence accepted on the [LLaMA-3 page](https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct);
+- a Kaggle secret `HF_TOKEN` (Add-ons > Secrets) from the same Hugging Face account;
+- a phone-verified Kaggle account (needed for GPU and Internet).
+
+1. Kaggle > Create > Notebook > File > Import notebook > `notebooks/c2_kaggle.ipynb`.
+2. Settings: Accelerator **GPU T4 x2**, Internet **on**; attach the `HF_TOKEN` secret.
+3. In Cell 1 set `REPO` to this repository's URL.
+4. Run Cells 1-5 interactively. Cell 3: no failed and no skipped test, every tree `tests PASSED`.
+   Cell 4: `SELFCHECK PASSED` for both models and the hour estimate. Cell 5: few outputs hit the
+   token cap (decision 5 below).
+5. **Save Version > Save & Run All (Commit)**. The browser can be closed. Generation stops
+   cleanly after `MAX_MINUTES` (600) and the output folder `c2_run01` is saved.
+6. If Cell 6 printed `STOPPED AT TIME LIMIT`: Add Input > Your Work > this notebook's output,
+   then commit again. Cell 2 restores the earlier outputs and the run continues.
+7. Results: the notebook's Output tab, `c2_run01/reports/`.
 
 Tests (no GPU): `python -m pytest -q`
 
@@ -47,7 +55,7 @@ Tests (no GPU): `python -m pytest -q`
 3. **Standard set**: 300 notes from 75 condition templates (two template codes are not billable
    in FY2024 and were dropped). Seed 2027.
 4. **Split**: 30% development, 70% test, seed 2027; within each length and note size on the stress set.
-5. **Token cap**: 200 new tokens for all modes, to be confirmed on the development notes (Cell 5).
+5. **Token cap**: 200 new tokens for all modes, to be confirmed on the development notes (notebook Cell 5).
    If it must change, change `configs/c2.yaml` and use a new `RUN` folder before any test run.
    When the cap cuts an output, its unfinished last line is dropped in every mode.
 6. **Parsing**: code-shaped strings are read anywhere in a line, as models write `Gout (M10.0)`.

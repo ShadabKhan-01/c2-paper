@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from pathlib import Path
 
 from c2.codes import Vocabulary
@@ -41,8 +42,13 @@ def invalid_codes(record: dict, vocab: Vocabulary) -> list[str]:
 
 
 def run_mode(backend, cfg: dict, vocab: Vocabulary, vocab_hash: str, tree: CodeTree | None,
-             out: Path, model: str, set_name: str, mode: str, split: str, limit: int | None) -> int:
-    """Generate one mode for one set; notes already on disk are skipped."""
+             out: Path, model: str, set_name: str, mode: str, split: str, limit: int | None,
+             deadline: float | None = None) -> int:
+    """Generate one mode for one set; notes already on disk are skipped.
+
+    Stops cleanly at ``deadline`` (a time.time() value), so a Kaggle run can end and
+    save its output before the session limit. Returns the number of notes written.
+    """
     check_backend_dir(out, backend.name)
     notes = [n for n in load_notes(cfg, set_name) if split in ("all", n["split"])]
     if limit:
@@ -71,6 +77,10 @@ def run_mode(backend, cfg: dict, vocab: Vocabulary, vocab_hash: str, tree: CodeT
                 len(todo), len(notes) - len(todo))
     cap, beams = cfg["decoding"]["max_new_tokens"], cfg["decoding"]["num_beams"]
     for i, n in enumerate(todo, 1):
+        if deadline and time.time() > deadline:
+            logger.info("Time limit reached: %s %s %s stopped after %d notes", model,
+                        set_name, mode, i - 1)
+            return i - 1
         asked: list[str] = []
         if mode == "D3":
             asked = invalid_codes(d0[n["id"]], vocab)
