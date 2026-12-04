@@ -17,7 +17,7 @@ Needed once:
 
 1. Kaggle > Create > Notebook > File > Import notebook > `notebooks/c2_kaggle.ipynb`.
 2. Settings: Accelerator **GPU T4 x2**, Internet **on**; attach the `HF_TOKEN` secret.
-3. In Cell 1 set `REPO` to this repository's URL.
+3. Cell 1 already points `REPO` at this repository; change it only for a fork.
 4. Run Cells 1-5 interactively. Cell 3: no failed and no skipped test, every tree `tests PASSED`.
    Cell 4: `SELFCHECK PASSED` for both models and the hour estimate. Cell 5: few outputs hit the
    token cap (decision 5 below).
