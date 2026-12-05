@@ -10,7 +10,7 @@ from c2.codes import Vocabulary
 from c2.data import load_notes
 from c2.parse import parse_codes
 from c2.prompts import PROMPTS_HASH, coding_prompt, reask_prompt
-from c2.tree import CodeTree
+from c2.tree import TREE_VERSION, CodeTree
 from c2.utils import append_jsonl, read_jsonl, repair_tail, sha256_text
 
 logger = logging.getLogger(__name__)
@@ -34,7 +34,8 @@ def fingerprint(cfg: dict, model: str, mode: str, backend_name: str, vocab_hash:
     d = cfg["decoding"]
     beams = d["num_beams"] if mode == "D5" else 1
     return sha256_text(repr((backend_name, cfg["models"][model]["hf_id"], cfg["quantisation"],
-                             d["max_new_tokens"], beams, PROMPTS_HASH, vocab_hash)))[:16]
+                             d["max_new_tokens"], beams, PROMPTS_HASH, vocab_hash,
+                             TREE_VERSION if mode in ("D4", "D5") else None)))[:16]
 
 
 def invalid_codes(record: dict, vocab: Vocabulary) -> list[str]:

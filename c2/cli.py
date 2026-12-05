@@ -166,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="c2")
     ap.add_argument("command", choices=list(COMMANDS))
     ap.add_argument("--config", default="configs/c2.yaml")
-    ap.add_argument("--out", type=Path, help="run folder (/kaggle/working/c2_run01 on Kaggle)")
+    ap.add_argument("--out", type=Path, help="run folder (/kaggle/working/c2_run02 on Kaggle)")
     ap.add_argument("--model")
     ap.add_argument("--backend", choices=("hf", "mock"), default="hf")
     ap.add_argument("--set", choices=(*SETS, "both"), default="both")

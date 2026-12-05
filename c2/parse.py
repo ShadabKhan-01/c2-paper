@@ -17,10 +17,13 @@ _CODE = re.compile(
 
 
 def complete_text(text: str, hit_cap: bool) -> str:
-    """If the token cap cut the output, drop the unfinished last line."""
+    """If the token cap cut the output, drop the unfinished last item.
+
+    An item ends at a line break or a comma, the two separators the code tree allows.
+    """
     if not hit_cap:
         return text
-    return text.rsplit("\n", 1)[0] if "\n" in text else ""
+    return text[:max(text.rfind("\n"), text.rfind(","), 0)]
 
 
 def parse_codes(text: str, hit_cap: bool = False) -> list[str]:

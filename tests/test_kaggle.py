@@ -12,10 +12,10 @@ from c2.utils import read_jsonl
 def test_restore_picks_the_largest_copy_and_keeps_existing_files(tmp_path) -> None:
     inputs = tmp_path / "input"
     for name, n in (("v1", 2), ("v2", 5)):
-        raw = inputs / name / "c2_run01" / "raw"
+        raw = inputs / name / "c2_run02" / "raw"
         raw.mkdir(parents=True)
         (raw / "m_stress_D0.jsonl").write_text('{"id": 1}\n' * n, encoding="utf-8")
-    run = tmp_path / "working" / "c2_run01"
+    run = tmp_path / "working" / "c2_run02"
     (run / "raw").mkdir(parents=True)
     (run / "raw" / "keep.jsonl").write_text("mine\n", encoding="utf-8")
     kaggle.restore(str(run), str(inputs))

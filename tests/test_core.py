@@ -50,21 +50,32 @@ def test_parse(text, codes) -> None:
     assert parse_codes(text) == codes
 
 
-def test_parse_drops_line_cut_by_cap() -> None:
+def test_parse_drops_code_cut_by_cap() -> None:
     assert parse_codes("I10\nE11.", hit_cap=True) == ["I10"]
+    assert parse_codes("J18.9, E86.0, E86.", hit_cap=True) == ["J18.9", "E86.0"]
     assert parse_codes("E11.9", hit_cap=True) == []
+    assert parse_codes("J18.9, E86.0, E86.1") == ["J18.9", "E86.0", "E86.1"]
 
 
 def test_tree_allows_stop_and_continue_when_one_code_starts_another() -> None:
     t = CodeTree.build(SMALL.codes, encode, [0], ">")
+    starts = {ord("I"), ord("E"), ord("M")}
     assert count_inner_ends(t.root) == 1                      # E11 is the start of E11.9
-    assert set(t.allowed([])) >= {ord("I"), ord("E"), ord("M"), ord(" "), 0}
-    assert set(t.allowed(encode(["E11"])[0])) == {ord("."), 10, 0}
-    assert set(t.allowed(encode(["E11.9"])[0])) == {10, 0}
-    assert set(t.allowed(encode(["I10\n"])[0])) == {ord("I"), ord("E"), ord("M"), 0}
+    assert set(t.allowed([])) == starts | {ord(" "), 0}
+    assert set(t.allowed(encode(["E11"])[0])) == {ord("."), 10, 44, 0}
+    assert set(t.allowed(encode(["E11.9"])[0])) == {10, 44, 0}
+    assert set(t.allowed(encode(["I10\n"])[0])) == starts | {0}
     assert t.allowed([ord("I"), 0]) == [0]                    # after the end token
     assert t.allowed([ord("Q")]) == [0]                       # dead beam
-    assert ord(" ") not in t.allowed(encode(["I10\n"])[0])    # space only on the first line
+    assert ord(" ") not in t.allowed(encode(["I10\n"])[0])    # no space after a line break
+
+
+def test_tree_comma_separator() -> None:
+    t = CodeTree.build(SMALL.codes, encode, [0], ">")
+    assert set(t.allowed(encode(["I10,"])[0])) == {ord("I"), ord("E"), ord("M"), ord(" ")}
+    assert 0 not in t.allowed(encode(["I10,"])[0])            # no trailing comma
+    assert set(t.allowed(encode(["I10, E11.9"])[0])) == {10, 44, 0}
+    assert t.allowed(encode(["I10, Q"])[0]) == [0]
 
 
 def test_tree_whole_code_list() -> None:

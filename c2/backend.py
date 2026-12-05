@@ -172,7 +172,7 @@ class MockBackend:
         else:
             while len(ids) < max_new_tokens:
                 allowed = tree.allowed(ids)
-                stop = ids.count(10) >= 2 and 0 in allowed
+                stop = ids.count(10) + ids.count(44) >= 2 and 0 in allowed
                 ids.append(0 if stop else rng.choice([a for a in allowed if a != 0] or [0]))
                 if ids[-1] == 0:
                     break

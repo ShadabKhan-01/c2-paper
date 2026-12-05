@@ -1,6 +1,6 @@
-run_id: c2_run01
+run_id: c2_run02
 data_dir: data
-out_dir: outputs            # the Kaggle notebook passes --out /kaggle/working/c2_run01
+out_dir: outputs            # the Kaggle notebook passes --out /kaggle/working/c2_run02
 vocab:
   path: data/vocab/icd10cm_2024.jsonl
   billable_only: true       # V = the CDC "codes" file (74,044 codes); category headers are not codes

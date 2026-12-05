@@ -49,9 +49,10 @@ def test_constrained_output_is_always_in_v(backend, beams, cap) -> None:
         g = backend.generate(f"Note {i}: fever", cap, tree=tree, num_beams=beams)
         codes = parse_codes(g.text, g.hit_cap)
         assert all(c in vocab for c in codes), g.text
-        lines = [ln.strip() for ln in g.text.split("\n")]
-        complete = lines[:-1] if g.hit_cap else lines
-        assert all(ln in vocab.desc for ln in complete if ln), g.text
+        items = [x.strip() for x in g.text.replace(",", "\n").split("\n")]
+        complete = items[:-1] if g.hit_cap else items
+        assert all(x in vocab.desc for x in complete if x), g.text
+        assert g.hit_cap or not g.text.rstrip().endswith(","), g.text
         assert g.gen_tokens <= cap
 
 

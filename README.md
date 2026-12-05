@@ -22,10 +22,10 @@ Needed once:
    Cell 4: `SELFCHECK PASSED` for both models and the hour estimate. Cell 5: few outputs hit the
    token cap (decision 5 below).
 5. **Save Version > Save & Run All (Commit)**. The browser can be closed. Generation stops
-   cleanly after `MAX_MINUTES` (600) and the output folder `c2_run01` is saved.
+   cleanly after `MAX_MINUTES` (600) and the output folder `c2_run02` is saved.
 6. If Cell 6 printed `STOPPED AT TIME LIMIT`: Add Input > Your Work > this notebook's output,
    then commit again. Cell 2 restores the earlier outputs and the run continues.
-7. Results: the notebook's Output tab, `c2_run01/reports/`.
+7. Results: the notebook's Output tab, `c2_run02/reports/`.
 
 Tests (no GPU): `python -m pytest -q`
 
@@ -57,13 +57,21 @@ Tests (no GPU): `python -m pytest -q`
 4. **Split**: 30% development, 70% test, seed 2027; within each length and note size on the stress set.
 5. **Token cap**: 200 new tokens for all modes, to be confirmed on the development notes (notebook Cell 5).
    If it must change, change `configs/c2.yaml` and use a new `RUN` folder before any test run.
-   When the cap cuts an output, its unfinished last line is dropped in every mode.
+   When the cap cuts an output, its unfinished last code (after the last line break or comma)
+   is dropped in every mode.
 6. **Parsing**: code-shaped strings are read anywhere in a line, as models write `Gout (M10.0)`.
-7. **First line of output**: the tree also accepts the code with a leading space token, because
-   some chat formats start a reply that way. Later lines use the line-break form only.
-8. **Prompt**: Appendix B with "and nothing else" added, as section 4.2 states.
-9. **Table VI, first row** counts only notes with at least one valid D0 code.
-10. **H1** compares the pooled D0 Invalid Code Rate of 6-7 and 3-4 character notes. **H4** compares
+7. **Separators (deviation from section 3.2)**: after a complete code the tree allows a line
+   break, a **comma**, or the end token. With a line break only, BioMistral wrote one code per
+   note on the development notes (20 codes for 20 notes; its free output lists codes as
+   `J18.9, E86.0, ...`), so recall would have measured the separator, not the constraint.
+   Suggested sentence for 3.2: "At the end of a code only a line break, a comma or the
+   end-of-sequence token is allowed." Outputs made with the line-break-only tree (`c2_run01`)
+   are not used.
+8. **Spellings**: the first code, and a code after a comma, may start with a leading-space
+   token ("J18.9, E86.0"); after a line break only the line-break form is allowed.
+9. **Prompt**: Appendix B with "and nothing else" added, as section 4.2 states.
+10. **Table VI, first row** counts only notes with at least one valid D0 code.
+11. **H1** compares the pooled D0 Invalid Code Rate of 6-7 and 3-4 character notes. **H4** compares
     total correct codes gained.
-11. If the Micro-F1 interval lies above zero but Holm p is 0.05 or more, the verdict is "no
+12. If the Micro-F1 interval lies above zero but Holm p is 0.05 or more, the verdict is "no
     measurable gain".
