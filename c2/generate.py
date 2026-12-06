@@ -6,6 +6,7 @@ import logging
 import time
 from pathlib import Path
 
+from c2.backend import model_quant
 from c2.codes import Vocabulary
 from c2.data import load_notes
 from c2.parse import parse_codes
@@ -33,7 +34,7 @@ def fingerprint(cfg: dict, model: str, mode: str, backend_name: str, vocab_hash:
     """Everything that must not change inside one output file."""
     d = cfg["decoding"]
     beams = d["num_beams"] if mode == "D5" else 1
-    return sha256_text(repr((backend_name, cfg["models"][model]["hf_id"], cfg["quantisation"],
+    return sha256_text(repr((backend_name, cfg["models"][model]["hf_id"], model_quant(cfg, model),
                              d["max_new_tokens"], beams, PROMPTS_HASH, vocab_hash,
                              TREE_VERSION if mode in ("D4", "D5") else None)))[:16]
 

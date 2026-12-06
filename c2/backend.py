@@ -182,7 +182,13 @@ class MockBackend:
         return {"hf_id": "mock", "gpu": "mock"}
 
 
+def model_quant(cfg: dict, model: str) -> dict:
+    """Quantisation settings of one model: the shared ones, with its compute_dtype if it sets one."""
+    override = cfg["models"][model].get("compute_dtype")
+    return {**cfg["quantisation"], "compute_dtype": override} if override else cfg["quantisation"]
+
+
 def make_backend(kind: str, cfg: dict, model: str, vocab_codes: list[str]):
     if kind == "mock":
         return MockBackend(vocab_codes)
-    return HFBackend(cfg["models"][model]["hf_id"], cfg["quantisation"])
+    return HFBackend(cfg["models"][model]["hf_id"], model_quant(cfg, model))

@@ -10,6 +10,8 @@ split: {dev_fraction: 0.30, seed: 2027}
 models:
   llama3: {hf_id: meta-llama/Meta-Llama-3-8B-Instruct, display: LLaMA-3-8B-Instruct, short: LLaMA-3}
   biomistral: {hf_id: BioMistral/BioMistral-7B, display: BioMistral-7B, short: BioMistral}
+  # Gemma-2 is numerically unstable in float16, so it computes in bfloat16 (per-model override).
+  gemma: {hf_id: google/gemma-2-9b-it, display: Gemma-2-9B-it, short: Gemma-2, compute_dtype: bfloat16}
 quantisation: {type: nf4, compute_dtype: float16, double_quant: true}
 decoding: {max_new_tokens: 200, num_beams: 4}
 bootstrap: {B: 1000, seed: 42, ci: 0.95}

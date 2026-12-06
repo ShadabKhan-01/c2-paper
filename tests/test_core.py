@@ -120,3 +120,10 @@ def test_broken_last_line_is_dropped(tmp_path) -> None:
     repair_tail(p)
     append_jsonl(p, {"id": 3})
     assert [r["id"] for r in read_jsonl(p)] == [1, 3]
+
+
+def test_gemma_computes_in_bfloat16_and_others_keep_the_shared_setting() -> None:
+    from c2.backend import model_quant
+    assert model_quant(CFG, "gemma")["compute_dtype"] == "bfloat16"
+    assert model_quant(CFG, "biomistral") is CFG["quantisation"]
+    assert CFG["quantisation"]["compute_dtype"] == "float16"

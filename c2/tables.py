@@ -85,8 +85,8 @@ def make_tables(out: Path, cfg: dict, res: dict[str, Any], data_stats: dict) -> 
             rows = [[MODE_NAMES[d], *(num(met[d][c]) if met else DASH for c in cols)] for d in MODES]
             tag = "III" if set_name == "stress" else "III_standard"
             made.append(save(
-                rep, f"table_{tag}_{'ab'[i] if i < 2 else m}_{m}",
-                f"TABLE III({'ab'[i] if i < 2 else m}). {set_name.upper()} SET, {disp[m]}", head, rows,
+                rep, f"table_{tag}_{'abc'[i] if i < 3 else m}_{m}",
+                f"TABLE III({'abc'[i] if i < 3 else m}). {set_name.upper()} SET, {disp[m]}", head, rows,
                 "Invalid rate is 0 for D1 to D5 by construction; it is not a finding."))
 
     # Table IV
@@ -115,8 +115,8 @@ def make_tables(out: Path, cfg: dict, res: dict[str, Any], data_stats: dict) -> 
         rows = [[name, *(num(bl[k][key]) if bl else DASH for k in lengths)] for name, key in (
             ("Invalid Code Rate, D0", "invalid_D0"), ("Recall, D0", "recall_D0"),
             ("Recall, D1 Deletion", "recall_D1"), ("Recall, D4 Constrained", "recall_D4"))]
-        made.append(save(rep, f"table_V_{'ab'[i] if i < 2 else m}_{m}",
-                         f"TABLE V({'ab'[i] if i < 2 else m}). BY CODE LENGTH, {disp[m]}",
+        made.append(save(rep, f"table_V_{'abc'[i] if i < 3 else m}_{m}",
+                         f"TABLE V({'abc'[i] if i < 3 else m}). BY CODE LENGTH, {disp[m]}",
                          ["Measure", *(f"{k} chars" for k in lengths)], rows))
 
     # Table VI
