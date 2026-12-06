@@ -31,17 +31,17 @@ def test_restore_without_input(tmp_path, capsys) -> None:
 def test_no_gpu_is_refused(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(kaggle, "gpu_count", lambda: 0)
     with pytest.raises(RuntimeError, match="No GPU"):
-        kaggle.on_gpus("run", ["llama3"], str(tmp_path))
+        kaggle.on_gpus("run", ["qwen"], str(tmp_path))
 
 
 def test_time_limit_stops_cleanly_and_resumes(tmp_path, capsys) -> None:
     out = tmp_path / "mock_run"
-    base = ["run", "--out", str(out), "--backend", "mock", "--model", "llama3", "--set",
+    base = ["run", "--out", str(out), "--backend", "mock", "--model", "qwen", "--set",
             "stress", "--modes", "D0"]
     assert cli.main(["make-data"]) == 0
     assert cli.main([*base, "--max-minutes", "0.000001"]) == 0
     time.sleep(0.01)
     assert "STOPPED AT TIME LIMIT" in capsys.readouterr().out
-    assert len(read_jsonl(gen_path(out, "llama3", "stress", "D0"))) < 210
+    assert len(read_jsonl(gen_path(out, "qwen", "stress", "D0"))) < 210
     assert cli.main(base) == 0
-    assert len(read_jsonl(gen_path(out, "llama3", "stress", "D0"))) == 210
+    assert len(read_jsonl(gen_path(out, "qwen", "stress", "D0"))) == 210

@@ -92,31 +92,31 @@ def test_end_to_end_with_resume_and_partial_model(tmp_path, capsys) -> None:
     out = tmp_path / "mock_run"
     base = ["--out", str(out), "--backend", "mock", "--model"]
     assert cli.main(["make-data"]) == 0
-    assert cli.main(["tree", *base, "llama3"]) == 0
-    assert cli.main(["run", *base, "llama3", "--split", "dev", "--limit", "5"]) == 0
-    assert cli.main(["dev-report", *base, "llama3"]) == 0
-    assert cli.main(["run", *base, "llama3"]) == 0
-    path = gen_path(out, "llama3", "stress", "D4")
+    assert cli.main(["tree", *base, "qwen"]) == 0
+    assert cli.main(["run", *base, "qwen", "--split", "dev", "--limit", "5"]) == 0
+    assert cli.main(["dev-report", *base, "qwen"]) == 0
+    assert cli.main(["run", *base, "qwen"]) == 0
+    path = gen_path(out, "qwen", "stress", "D4")
     before = path.read_bytes()
     path.write_bytes(before[:-30])                         # disconnect inside the last record
-    assert cli.main(["run", *base, "llama3"]) == 0
+    assert cli.main(["run", *base, "qwen"]) == 0
     assert sorted(r["id"] for r in read_jsonl(path)) == sorted(
         {r["id"] for r in read_jsonl(path)})
     assert len(read_jsonl(path)) == before.count(b"\n") == 215
     assert cli.main(["run", *base, "biomistral", "--split", "dev", "--limit", "2"]) == 0
-    assert cli.main(["analyze", *base, "llama3"]) == 0
+    assert cli.main(["analyze", *base, "qwen"]) == 0
     text = capsys.readouterr().out
     assert "SKIPPED (not complete): biomistral/stress" in text
     assert "NOT FINAL" in (out / "reports" / "table_VII.md").read_text(encoding="utf-8")
-    for name in ("II", "III_a_llama3", "III_standard_a_llama3", "IV", "V_a_llama3", "VI", "VII",
-                 "VIII", "IX_llama3", "X"):
+    for name in ("II", "III_a_qwen", "III_standard_a_qwen", "IV", "V_a_qwen", "VI", "VII",
+                 "VIII", "IX_qwen", "X"):
         assert (out / "reports" / f"table_{name}.csv").exists()
     assert (out / "reports" / "fig1_length.png").exists()
 
 
 def test_changed_settings_are_refused(tmp_path) -> None:
     out = tmp_path / "mock_run"
-    base = ["--out", str(out), "--backend", "mock", "--model", "llama3", "--set", "stress",
+    base = ["--out", str(out), "--backend", "mock", "--model", "qwen", "--set", "stress",
             "--modes", "D0", "--split", "dev", "--limit", "2"]
     cfg = tmp_path / "c.yaml"
     cfg.write_text(open("configs/c2.yaml", encoding="utf-8").read().replace(

@@ -3,7 +3,7 @@
 Code for the paper *Vocabulary-Constrained Decoding for LLM-Based ICD-10 Coding: Eliminating
 Invalid Codes Without Retraining*. It runs six ways of handling codes that do not exist
 (D0 free, D1 delete, D2 rule repair, D3 re-ask, D4 constrained greedy, D5 constrained beam)
-with LLaMA-3-8B-Instruct, BioMistral-7B and Gemma-2-9B-it, and writes every table, the figure and the in-text
+with Qwen2.5-7B-Instruct, BioMistral-7B and Gemma-2-9B-it, and writes every table, the figure and the in-text
 numbers. It uses no result of any other study.
 
 ## Run it
@@ -11,8 +11,7 @@ numbers. It uses no result of any other study.
 Runs on Kaggle with `notebooks/c2_kaggle.ipynb`. Two models run at the same time, one per GPU.
 
 Needed once:
-- the licence accepted on the [LLaMA-3 page](https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct)
-  and the [Gemma-2 page](https://huggingface.co/google/gemma-2-9b-it);
+- the licence accepted on the [Gemma-2 page](https://huggingface.co/google/gemma-2-9b-it);
 - a Kaggle secret `HF_TOKEN` (Add-ons > Secrets) from the same Hugging Face account;
 - a phone-verified Kaggle account (needed for GPU and Internet).
 
@@ -74,8 +73,9 @@ Tests (no GPU): `python -m pytest -q`
 10. **Table VI, first row** counts only notes with at least one valid D0 code.
 11. **H1** compares the pooled D0 Invalid Code Rate of 6-7 and 3-4 character notes. **H4** compares
     total correct codes gained.
-12. **Gemma-2-9B-it** is a third model (added after the two in the draft). It computes in
-    bfloat16, as Gemma-2 is numerically unstable in float16; the other models use float16.
-    Holm then adjusts 15 p-values (5 hypotheses x 3 models).
+12. **Models**: Qwen2.5-7B-Instruct, BioMistral-7B and Gemma-2-9B-it. The draft's LLaMA-3-8B-Instruct
+    was replaced by Qwen2.5 and Gemma-2 was added. Gemma-2 computes in bfloat16, as it is
+    numerically unstable in float16; the others use float16. Holm adjusts 15 p-values
+    (5 hypotheses x 3 models).
 13. If the Micro-F1 interval lies above zero but Holm p is 0.05 or more, the verdict is "no
     measurable gain".
