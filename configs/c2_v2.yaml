@@ -1,0 +1,24 @@
+# C2 version 2 (few-shot prompting). Differs from configs/c2.yaml only in run_id and prompting.
+run_id: c2_v2
+data_dir: data
+out_dir: outputs            # the Kaggle notebook passes --out /kaggle/working/c2_v2
+vocab:
+  path: data/vocab/icd10cm_2024.jsonl
+  billable_only: true       # V = the CDC "codes" file (74,044 codes); category headers are not codes
+standard: {n_notes: 300, seed: 2027, implicit_rate: 0.45, max_words: 200}
+stress: {notes_per_length: 60, lengths: [3, 4, 5, 6, 7], codes_per_note: [1, 2, 3], seed: 2027}
+split: {dev_fraction: 0.30, seed: 2027}
+models:
+  qwen: {hf_id: Qwen/Qwen2.5-7B-Instruct, display: Qwen2.5-7B-Instruct, short: Qwen2.5}
+  biomistral: {hf_id: BioMistral/BioMistral-7B, display: BioMistral-7B, short: BioMistral}
+  # Gemma-2 is numerically unstable in float16, so it computes in bfloat16 (per-model override).
+  gemma: {hf_id: google/gemma-2-9b-it, display: Gemma-2-9B-it, short: Gemma-2, compute_dtype: bfloat16}
+quantisation: {type: nf4, compute_dtype: float16, double_quant: true}
+# Version 2: few-shot, as in the authors' prompting study: k worked examples, fixed once by
+# seed and the same for every note, drawn from the development split of the same test set.
+# The re-ask prompt (D3) is unchanged. Everything else is identical to configs/c2.yaml.
+prompting: {style: few_shot, k: 5, seed: 2027}
+decoding: {max_new_tokens: 200, num_beams: 4}
+bootstrap: {B: 1000, seed: 42, ci: 0.95}
+holm_alpha: 0.05
+tree_test: {n_negative: 1000, seed: 7}

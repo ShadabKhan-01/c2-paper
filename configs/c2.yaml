@@ -13,6 +13,8 @@ models:
   # Gemma-2 is numerically unstable in float16, so it computes in bfloat16 (per-model override).
   gemma: {hf_id: google/gemma-2-9b-it, display: Gemma-2-9B-it, short: Gemma-2, compute_dtype: bfloat16}
 quantisation: {type: nf4, compute_dtype: float16, double_quant: true}
+# Version 1: zero-shot. Version 2 (configs/c2_v2.yaml) adds few-shot examples.
+prompting: {style: zero_shot}
 decoding: {max_new_tokens: 200, num_beams: 4}
 bootstrap: {B: 1000, seed: 42, ci: 0.95}
 holm_alpha: 0.05

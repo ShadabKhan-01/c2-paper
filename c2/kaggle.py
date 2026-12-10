@@ -1,7 +1,6 @@
 """Run one CLI command per model, each on its own GPU (Kaggle "GPU T4 x2").
 
-With two GPUs the two models run at the same time; with one GPU they run one after the
-other. Each process writes its own log file in RUN/logs; the notebook shows progress.
+Each GPU runs one model at a time and takes the next one when it is free. Each process writes its own log file in RUN/logs; the notebook shows progress.
 """
 
 from __future__ import annotations
@@ -52,8 +51,13 @@ def _tail(path: Path, n: int) -> str:
 
 
 def on_gpus(command: str, models: list[str], run: str, extra: str = "",
-            every: int = 120) -> None:
+            every: int = 120, deadline: float | None = None) -> None:
     """``python -m c2.cli <command> --model <m> --out <run> <extra>`` for every model.
+
+    Each GPU runs one model at a time and takes the next model in ``models`` when it is
+    free, so three models on two GPUs need no more than two at once. With ``deadline`` (a
+    time.time() value) each process gets ``--max-minutes`` up to the deadline, and a model
+    not yet started when the deadline has passed is not started.
 
     Raises RuntimeError if any process fails, after printing the end of its log.
     """
@@ -62,28 +66,42 @@ def on_gpus(command: str, models: list[str], run: str, extra: str = "",
         raise RuntimeError("No GPU. Kaggle: Settings > Accelerator > GPU T4 x2.")
     logs = Path(run) / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    batches = [models] if n_gpu >= len(models) else [[m] for m in models]
-    for batch in batches:
-        procs = []
-        for gpu, model in enumerate(batch):
-            log = logs / f"{model}_{command}.log"
-            env = {**os.environ, "CUDA_VISIBLE_DEVICES": str(gpu)}
-            cmd = [sys.executable, "-m", "c2.cli", command, "--model", model, "--out", run,
-                   *extra.split()]
-            with open(log, "a", encoding="utf-8") as f:
-                f.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(cmd)}\n")
-            procs.append((model, log, subprocess.Popen(
-                cmd, env=env, stdout=open(log, "a", encoding="utf-8"), stderr=subprocess.STDOUT)))
-        print(f"Started {command} for {batch} on {len(batch)} GPU(s); logs in {logs}")
-        while any(p.poll() is None for _, _, p in procs):
-            time.sleep(every)
-            for model, log, p in procs:
-                if p.poll() is None:
-                    print(f"[{time.strftime('%H:%M')}] {model}: {_tail(log, 1)}", flush=True)
-        failed = []
-        for model, log, p in procs:
-            print(f"\n----- {model} {command} (exit {p.returncode}) -----\n{_tail(log, 25)}")
+    queue = list(models)
+    running: dict[int, tuple[str, Path, subprocess.Popen]] = {}
+    failed: list[str] = []
+
+    def start(gpu: int, model: str) -> None:
+        log = logs / f"{model}_{command}.log"
+        env = {**os.environ, "CUDA_VISIBLE_DEVICES": str(gpu)}
+        cmd = [sys.executable, "-m", "c2.cli", command, "--model", model, "--out", run,
+               *extra.split()]
+        if deadline:
+            cmd += ["--max-minutes", f"{(deadline - time.time()) / 60:.1f}"]
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(cmd)}\n")
+        running[gpu] = (model, log, subprocess.Popen(
+            cmd, env=env, stdout=open(log, "a", encoding="utf-8"), stderr=subprocess.STDOUT))
+        print(f"Started {command} for {model} on GPU {gpu}; log {log}", flush=True)
+
+    while queue or running:
+        for gpu in range(max(1, n_gpu)):
+            if gpu not in running and queue:
+                model = queue.pop(0)
+                if deadline and time.time() > deadline:
+                    print(f"Time limit reached: {model} not started. Commit again to continue.")
+                    continue
+                start(gpu, model)
+        if not running:
+            break
+        time.sleep(every)
+        for gpu, (model, log, p) in list(running.items()):
+            if p.poll() is None:
+                print(f"[{time.strftime('%H:%M')}] {model}: {_tail(log, 1)}", flush=True)
+                continue
+            print(f"\n----- {model} {command} (exit {p.returncode}) -----\n{_tail(log, 25)}",
+                  flush=True)
             if p.returncode:
                 failed.append(model)
-        if failed:
-            raise RuntimeError(f"{command} failed for {failed}; see the log above.")
+            del running[gpu]
+    if failed:
+        raise RuntimeError(f"{command} failed for {failed}; see the log above.")

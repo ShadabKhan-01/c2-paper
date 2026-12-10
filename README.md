@@ -29,6 +29,21 @@ Needed once:
 
 Tests (no GPU): `python -m pytest -q`
 
+## Version 2: few-shot prompting
+
+`configs/c2_v2.yaml` is `configs/c2.yaml` with `prompting: {style: few_shot, k: 5, seed: 2027}`.
+As in the authors' prompting study, 5 worked examples are fixed once by seed and are the same
+for every note. They are drawn from the development split of the same test set (stress
+examples for the stress set, standard examples for the standard set), so no test note is
+shown as an example; their IDs are written to `RUN/examples_<set>.json`. The examples are
+added to the coding prompt (D0, D4, D5); the re-ask prompt (D3) is unchanged. Zero-shot runs
+keep their version-1 fingerprints.
+
+Kaggle: import `notebooks/c2_v2_kaggle.ipynb`, set GPU T4 x2, Internet on and the `HF_TOKEN`
+secret, then *Save Version > Save & Run All (Commit)*. All three models run unattended (two
+GPUs, each takes the next free model); generation stops after 11 h, then the tables and
+`c2_v2.zip` are written to the notebook output.
+
 ## Where each paper element is computed
 
 | Paper | Output in `RUN/reports/` | Code |

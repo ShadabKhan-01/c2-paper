@@ -16,7 +16,7 @@ from c2.codes import Vocabulary
 from c2.data import load_notes, make_data
 from c2.generate import GEN_MODES, check_backend_dir, gen_path, run_mode
 from c2.parse import parse_codes
-from c2.prompts import coding_prompt
+from c2.prompts import coding_prompt, select_shots
 from c2.tree import check_tree, count_inner_ends, count_nodes
 from c2.utils import SETS, load_config, read_jsonl, sha256_file, write_json
 
@@ -58,13 +58,15 @@ def cmd_selfcheck(args, cfg, vocab) -> int:
     b.load()
     tree = b.build_tree(vocab.codes)
     cap, beams = cfg["decoding"]["max_new_tokens"], cfg["decoding"]["num_beams"]
-    notes = [n for n in load_notes(cfg, "stress") if n["split"] == "dev"]
+    stress = load_notes(cfg, "stress")
+    shots = select_shots(cfg, stress)
+    notes = [n for n in stress if n["split"] == "dev" and n not in shots]
     notes = [notes[0], notes[len(notes) // 2], notes[-1]]
-    b.generate(coding_prompt(notes[0]["text"]), 8)       # warm-up, not timed
+    b.generate(coding_prompt(notes[0]["text"], shots), 8)   # warm-up, not timed
     ok = True
     secs: dict[str, list[float]] = {"D0": [], "D4": [], "D5": []}
     for n in notes:
-        prompt = coding_prompt(n["text"])
+        prompt = coding_prompt(n["text"], shots)
         d0 = b.generate(prompt, cap)
         d4 = b.generate(prompt, cap, tree=tree)
         d5 = b.generate(prompt, cap, tree=tree, num_beams=beams)

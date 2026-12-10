@@ -9,6 +9,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from c2.prompts import prompt_style
 from c2.utils import MODE_NAMES, MODES, SETS, write_json, write_text
 
 DASH = "—"
@@ -228,6 +229,14 @@ def make_figure(out: Path, cfg: dict, res: dict[str, Any]) -> Path:
     return path
 
 
+def prompting_line(cfg: dict) -> str:
+    p = prompt_style(cfg)
+    if p["style"] == "zero_shot":
+        return "zero-shot"
+    return (f"few-shot, {p['k']} worked examples per set, fixed by seed {p['seed']}, "
+            "drawn from the development split; D3 re-ask prompt unchanged")
+
+
 def make_paper_numbers(out: Path, cfg: dict, res: dict[str, Any], vocab_hash: str) -> str:
     """In-text numbers: settings, rates, and the shares of section 5.2."""
     q, d = cfg["quantisation"], cfg["decoding"]
@@ -237,6 +246,7 @@ def make_paper_numbers(out: Path, cfg: dict, res: dict[str, Any], vocab_hash: st
         f"- Seeds: standard {cfg['standard']['seed']}, stress {cfg['stress']['seed']}, "
         f"split {cfg['split']['seed']}, bootstrap {cfg['bootstrap']['seed']} "
         f"(B = {cfg['bootstrap']['B']})",
+        f"- Prompting: {prompting_line(cfg)}",
         f"- Token cap: {d['max_new_tokens']}; beams (D5): {d['num_beams']}; "
         f"quantisation: {q['type']}, {q['compute_dtype']}, double {q['double_quant']}",
     ]

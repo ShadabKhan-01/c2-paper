@@ -10,9 +10,9 @@ from c2.backend import model_quant
 from c2.codes import Vocabulary
 from c2.data import load_notes
 from c2.parse import parse_codes
-from c2.prompts import PROMPTS_HASH, coding_prompt, reask_prompt
+from c2.prompts import PROMPTS_HASH, coding_prompt, reask_prompt, select_shots, shots_hash
 from c2.tree import TREE_VERSION, CodeTree
-from c2.utils import append_jsonl, read_jsonl, repair_tail, sha256_text
+from c2.utils import append_jsonl, read_jsonl, repair_tail, sha256_text, write_json
 
 logger = logging.getLogger(__name__)
 
@@ -30,13 +30,21 @@ def check_backend_dir(out: Path, backend_name: str) -> None:
         raise ValueError(f"Backend '{backend_name}' may not write to {out}")
 
 
-def fingerprint(cfg: dict, model: str, mode: str, backend_name: str, vocab_hash: str) -> str:
-    """Everything that must not change inside one output file."""
+def fingerprint(cfg: dict, model: str, mode: str, backend_name: str, vocab_hash: str,
+                examples_hash: str | None = None) -> str:
+    """Everything that must not change inside one output file.
+
+    ``examples_hash`` is the hash of the few-shot examples; zero-shot runs leave it out, so
+    their fingerprints are those of version 1.
+    """
     d = cfg["decoding"]
     beams = d["num_beams"] if mode == "D5" else 1
-    return sha256_text(repr((backend_name, cfg["models"][model]["hf_id"], model_quant(cfg, model),
-                             d["max_new_tokens"], beams, PROMPTS_HASH, vocab_hash,
-                             TREE_VERSION if mode in ("D4", "D5") else None)))[:16]
+    parts = (backend_name, cfg["models"][model]["hf_id"], model_quant(cfg, model),
+             d["max_new_tokens"], beams, PROMPTS_HASH, vocab_hash,
+             TREE_VERSION if mode in ("D4", "D5") else None)
+    if examples_hash:
+        parts += (examples_hash,)
+    return sha256_text(repr(parts))[:16]
 
 
 def invalid_codes(record: dict, vocab: Vocabulary) -> list[str]:
@@ -52,13 +60,20 @@ def run_mode(backend, cfg: dict, vocab: Vocabulary, vocab_hash: str, tree: CodeT
     save its output before the session limit. Returns the number of notes written.
     """
     check_backend_dir(out, backend.name)
-    notes = [n for n in load_notes(cfg, set_name) if split in ("all", n["split"])]
+    all_notes = load_notes(cfg, set_name)
+    shots = select_shots(cfg, all_notes)
+    shot_ids = {s["id"] for s in shots}
+    if shots:
+        write_json(Path(out) / f"examples_{set_name}.json",
+                   {"ids": sorted(shot_ids), "hash": shots_hash(shots)})
+    # A worked example is never a note to be coded.
+    notes = [n for n in all_notes if split in ("all", n["split"]) and n["id"] not in shot_ids]
     if limit:
         notes = notes[:limit]
     path = gen_path(out, model, set_name, mode)
     path.parent.mkdir(parents=True, exist_ok=True)
     repair_tail(path)
-    fp = fingerprint(cfg, model, mode, backend.name, vocab_hash)
+    fp = fingerprint(cfg, model, mode, backend.name, vocab_hash, shots_hash(shots))
     done: dict[str, dict] = {r["id"]: r for r in read_jsonl(path)}
     text_hash = {n["id"]: sha256_text(n["text"])[:16] for n in notes}
     for r in done.values():
@@ -88,7 +103,7 @@ def run_mode(backend, cfg: dict, vocab: Vocabulary, vocab_hash: str, tree: CodeT
             asked = invalid_codes(d0[n["id"]], vocab)
             prompt = reask_prompt(n["text"], asked)
         else:
-            prompt = coding_prompt(n["text"])
+            prompt = coding_prompt(n["text"], shots)
         result = backend.generate(
             prompt, cap, tree=tree if mode in ("D4", "D5") else None,
             num_beams=beams if mode == "D5" else 1,
