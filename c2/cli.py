@@ -59,7 +59,7 @@ def cmd_selfcheck(args, cfg, vocab) -> int:
     tree = b.build_tree(vocab.codes)
     cap, beams = cfg["decoding"]["max_new_tokens"], cfg["decoding"]["num_beams"]
     stress = load_notes(cfg, "stress")
-    shots = select_shots(cfg, stress)
+    shots = select_shots(cfg, stress, args.model)
     notes = [n for n in stress if n["split"] == "dev" and n not in shots]
     notes = [notes[0], notes[len(notes) // 2], notes[-1]]
     b.generate(coding_prompt(notes[0]["text"], shots), 8)   # warm-up, not timed
@@ -76,7 +76,8 @@ def cmd_selfcheck(args, cfg, vocab) -> int:
         for mode, g in (("D0", d0), ("D4", d4), ("D5", d5)):
             secs[mode].append(g.seconds)
             codes = parse_codes(g.text, g.hit_cap)
-            print(f"{n['id']} {mode}: {codes}  ({g.gen_tokens} tokens, {g.seconds:.1f} s)")
+            print(f"{n['id']} {mode}: {codes}  ({g.prompt_tokens} prompt + {g.gen_tokens} "
+                  f"tokens, {g.seconds:.1f} s)")
             if mode != "D0" and any(c not in vocab for c in codes):
                 ok = False
                 print(f"FAIL: {mode} wrote a code outside V")

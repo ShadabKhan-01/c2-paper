@@ -43,18 +43,30 @@ def prompt_style(cfg: dict) -> dict:
     return p
 
 
-def select_shots(cfg: dict, notes: list[dict]) -> list[dict]:
-    """The k worked examples for one test set: [] for zero-shot.
-
-    Drawn once by seed from the set's development notes, so they never include a test note.
-    """
+def n_shots(cfg: dict, model: str | None = None) -> int:
+    """Number of worked examples: ``prompting.k``, or the model's own ``shots`` if it sets one."""
     p = prompt_style(cfg)
     if p["style"] == "zero_shot":
+        return 0
+    own = cfg["models"].get(model, {}).get("shots") if model else None
+    return own or p["k"]
+
+
+def select_shots(cfg: dict, notes: list[dict], model: str | None = None) -> list[dict]:
+    """The worked examples for one test set and model: [] for zero-shot.
+
+    The development notes are put in one order fixed by seed and the first k are taken, so a
+    model with fewer examples sees a subset of the others' examples. Development notes only,
+    so a test note is never an example.
+    """
+    k = n_shots(cfg, model)
+    if not k:
         return []
     dev = sorted((n for n in notes if n["split"] == "dev"), key=lambda n: n["id"])
-    if len(dev) < p["k"]:
-        raise ValueError(f"Need {p['k']} development notes for the examples, found {len(dev)}")
-    return sorted(random.Random(p["seed"]).sample(dev, p["k"]), key=lambda n: n["id"])
+    if len(dev) < k:
+        raise ValueError(f"Need {k} development notes for the examples, found {len(dev)}")
+    order = random.Random(prompt_style(cfg)["seed"]).sample(dev, len(dev))
+    return sorted(order[:k], key=lambda n: n["id"])
 
 
 def render_shots(shots: list[dict]) -> str:

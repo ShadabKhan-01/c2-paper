@@ -33,8 +33,8 @@ class HFBackend:
 
     name = "hf"
 
-    def __init__(self, hf_id: str, quant: dict) -> None:
-        self.hf_id, self.quant = hf_id, quant
+    def __init__(self, hf_id: str, quant: dict, system: str | None = None) -> None:
+        self.hf_id, self.quant, self.system = hf_id, quant, system
         self.model: Any = None
         self.tok: Any = None
         self.eos_ids: list[int] = []
@@ -82,8 +82,11 @@ class HFBackend:
     def format_chat(self, prompt: str) -> str:
         """Full prompt text, including the begin-of-sequence token when there is one."""
         if getattr(self.tok, "chat_template", None):
+            # A system line only for a model that needs one (Nemotron: "detailed thinking off").
+            sys_msg = [{"role": "system", "content": self.system}] if self.system else []
             return self.tok.apply_chat_template(
-                [{"role": "user", "content": prompt}], tokenize=False, add_generation_prompt=True
+                [*sys_msg, {"role": "user", "content": prompt}], tokenize=False,
+                add_generation_prompt=True,
             )
         return (self.tok.bos_token or "") + f"[INST] {prompt} [/INST]"
 
@@ -191,4 +194,5 @@ def model_quant(cfg: dict, model: str) -> dict:
 def make_backend(kind: str, cfg: dict, model: str, vocab_codes: list[str]):
     if kind == "mock":
         return MockBackend(vocab_codes)
-    return HFBackend(cfg["models"][model]["hf_id"], model_quant(cfg, model))
+    return HFBackend(cfg["models"][model]["hf_id"], model_quant(cfg, model),
+                     cfg["models"][model].get("system"))

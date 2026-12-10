@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Callable
 
 
 def gpu_count() -> int:
@@ -51,13 +52,16 @@ def _tail(path: Path, n: int) -> str:
 
 
 def on_gpus(command: str, models: list[str], run: str, extra: str = "",
-            every: int = 120, deadline: float | None = None) -> None:
+            every: int = 120, deadline: float | None = None,
+            on_done: Callable[[str], None] | None = None) -> None:
     """``python -m c2.cli <command> --model <m> --out <run> <extra>`` for every model.
 
     Each GPU runs one model at a time and takes the next model in ``models`` when it is
     free, so three models on two GPUs need no more than two at once. With ``deadline`` (a
     time.time() value) each process gets ``--max-minutes`` up to the deadline, and a model
-    not yet started when the deadline has passed is not started.
+    not yet started when the deadline has passed is not started. ``on_done(model)`` is called
+    when a model's process ends (the notebook rebuilds the tables there, so the statistics of
+    every finished model are saved even if the session is cut off later).
 
     Raises RuntimeError if any process fails, after printing the end of its log.
     """
@@ -103,5 +107,7 @@ def on_gpus(command: str, models: list[str], run: str, extra: str = "",
             if p.returncode:
                 failed.append(model)
             del running[gpu]
+            if on_done:
+                on_done(model)
     if failed:
         raise RuntimeError(f"{command} failed for {failed}; see the log above.")

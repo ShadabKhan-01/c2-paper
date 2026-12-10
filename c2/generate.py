@@ -44,6 +44,8 @@ def fingerprint(cfg: dict, model: str, mode: str, backend_name: str, vocab_hash:
              TREE_VERSION if mode in ("D4", "D5") else None)
     if examples_hash:
         parts += (examples_hash,)
+    if cfg["models"][model].get("system"):
+        parts += (cfg["models"][model]["system"],)
     return sha256_text(repr(parts))[:16]
 
 
@@ -61,10 +63,10 @@ def run_mode(backend, cfg: dict, vocab: Vocabulary, vocab_hash: str, tree: CodeT
     """
     check_backend_dir(out, backend.name)
     all_notes = load_notes(cfg, set_name)
-    shots = select_shots(cfg, all_notes)
+    shots = select_shots(cfg, all_notes, model)
     shot_ids = {s["id"] for s in shots}
     if shots:
-        write_json(Path(out) / f"examples_{set_name}.json",
+        write_json(Path(out) / f"examples_{model}_{set_name}.json",
                    {"ids": sorted(shot_ids), "hash": shots_hash(shots)})
     # A worked example is never a note to be coded.
     notes = [n for n in all_notes if split in ("all", n["split"]) and n["id"] not in shot_ids]

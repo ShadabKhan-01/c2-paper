@@ -29,20 +29,25 @@ Needed once:
 
 Tests (no GPU): `python -m pytest -q`
 
-## Version 2: few-shot prompting
+## Version 2: few-shot prompting, five models
 
-`configs/c2_v2.yaml` is `configs/c2.yaml` with `prompting: {style: few_shot, k: 5, seed: 2027}`.
-As in the authors' prompting study, 5 worked examples are fixed once by seed and are the same
-for every note. They are drawn from the development split of the same test set (stress
-examples for the stress set, standard examples for the standard set), so no test note is
-shown as an example; their IDs are written to `RUN/examples_<set>.json`. The examples are
-added to the coding prompt (D0, D4, D5); the re-ask prompt (D3) is unchanged. Zero-shot runs
-keep their version-1 fingerprints.
+`configs/c2_v2.yaml` keeps the data, decoding and statistics settings of `configs/c2.yaml` and
+changes two things:
+
+* **Prompting:** few-shot, as in the authors' prompting study. 15 worked examples are fixed
+  once by seed and are the same for every note; they come from the development split of the
+  same test set, so no test note is shown as an example. BioMistral, trained on 2,048-token
+  inputs, gets the first 8 of the same examples. The IDs are written to
+  `RUN/examples_<model>_<set>.json`. The examples are added to the coding prompt (D0, D4, D5);
+  the re-ask prompt (D3) is unchanged. Zero-shot runs keep their version-1 fingerprints.
+* **Models, in run and table order:** Gemma-2-9B-it, BioMistral-7B, Qwen2.5-7B-Instruct,
+  Llama3-Med42-8B, Llama-3.1-Nemotron-Nano-8B (reasoning off with its documented system line
+  "detailed thinking off"). Holm is then over 25 p-values.
 
 Kaggle: import `notebooks/c2_v2_kaggle.ipynb`, set GPU T4 x2, Internet on and the `HF_TOKEN`
-secret, then *Save Version > Save & Run All (Commit)*. All three models run unattended (two
-GPUs, each takes the next free model); generation stops after 11 h, then the tables and
-`c2_v2.zip` are written to the notebook output.
+secret, then *Save Version > Save & Run All (Commit)*. Each GPU takes the next free model.
+After every finished model the tables and `c2_v2.zip` are rebuilt, so finished models are
+never lost; generation stops after 11 h and a final analysis writes the zip.
 
 ## Where each paper element is computed
 

@@ -86,8 +86,8 @@ def make_tables(out: Path, cfg: dict, res: dict[str, Any], data_stats: dict) -> 
             rows = [[MODE_NAMES[d], *(num(met[d][c]) if met else DASH for c in cols)] for d in MODES]
             tag = "III" if set_name == "stress" else "III_standard"
             made.append(save(
-                rep, f"table_{tag}_{'abc'[i] if i < 3 else m}_{m}",
-                f"TABLE III({'abc'[i] if i < 3 else m}). {set_name.upper()} SET, {disp[m]}", head, rows,
+                rep, f"table_{tag}_{'abcde'[i] if i < 5 else m}_{m}",
+                f"TABLE III({'abcde'[i] if i < 5 else m}). {set_name.upper()} SET, {disp[m]}", head, rows,
                 "Invalid rate is 0 for D1 to D5 by construction; it is not a finding."))
 
     # Table IV
@@ -116,8 +116,8 @@ def make_tables(out: Path, cfg: dict, res: dict[str, Any], data_stats: dict) -> 
         rows = [[name, *(num(bl[k][key]) if bl else DASH for k in lengths)] for name, key in (
             ("Invalid Code Rate, D0", "invalid_D0"), ("Recall, D0", "recall_D0"),
             ("Recall, D1 Deletion", "recall_D1"), ("Recall, D4 Constrained", "recall_D4"))]
-        made.append(save(rep, f"table_V_{'abc'[i] if i < 3 else m}_{m}",
-                         f"TABLE V({'abc'[i] if i < 3 else m}). BY CODE LENGTH, {disp[m]}",
+        made.append(save(rep, f"table_V_{'abcde'[i] if i < 5 else m}_{m}",
+                         f"TABLE V({'abcde'[i] if i < 5 else m}). BY CODE LENGTH, {disp[m]}",
                          ["Measure", *(f"{k} chars" for k in lengths)], rows))
 
     # Table VI
@@ -233,8 +233,12 @@ def prompting_line(cfg: dict) -> str:
     p = prompt_style(cfg)
     if p["style"] == "zero_shot":
         return "zero-shot"
-    return (f"few-shot, {p['k']} worked examples per set, fixed by seed {p['seed']}, "
-            "drawn from the development split; D3 re-ask prompt unchanged")
+    own = [f"{cfg['models'][m]['short']} {cfg['models'][m]['shots']}" for m in cfg["models"]
+           if cfg["models"][m].get("shots")]
+    return (f"few-shot, {p['k']} worked examples per set"
+            + (f" ({', '.join(own)}: the first of the same examples)" if own else "")
+            + f", fixed by seed {p['seed']}, drawn from the development split; "
+            "D3 re-ask prompt unchanged")
 
 
 def make_paper_numbers(out: Path, cfg: dict, res: dict[str, Any], vocab_hash: str) -> str:
