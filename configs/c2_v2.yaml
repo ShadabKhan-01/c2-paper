@@ -25,7 +25,7 @@ quantisation: {type: nf4, compute_dtype: float16, double_quant: true}
 # seed and the same for every note, drawn from the development split of the same test set.
 # The re-ask prompt (D3) is unchanged. Everything else is identical to configs/c2.yaml.
 prompting: {style: few_shot, k: 15, seed: 2027}
-decoding: {max_new_tokens: 200, num_beams: 4}
+decoding: {max_new_tokens: 200, num_beams: 4, prefill_chunk: 512}   # chunk: D5 memory only
 bootstrap: {B: 1000, seed: 42, ci: 0.95}
 holm_alpha: 0.05
 tree_test: {n_negative: 1000, seed: 7}

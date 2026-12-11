@@ -43,6 +43,13 @@ changes two things:
 * **Models, in run and table order:** Gemma-2-9B-it, BioMistral-7B, Qwen2.5-7B-Instruct,
   Llama3-Med42-8B, Llama-3.1-Nemotron-Nano-8B (reasoning off with its documented system line
   "detailed thinking off"). Holm is then over 25 p-values.
+* **D5 memory (T4):** with the few-shot prompts (about 2,000 to 2,600 tokens) and 4 beams, the
+  attention of the whole prompt did not fit on a 15 GB T4 (run 1 and 2: out of memory on the
+  standard set). From run 3, D5 attends the prompt in blocks of 512 query rows
+  (`decoding.prefill_chunk`). Each row sees the same keys and causal mask, so the attention is
+  the same; `tests/test_chunked_prefill.py` checks that logits and beam outputs are unchanged.
+  Stress-set D5 and BioMistral's standard-set D5 had already finished without chunking.
+  Modes run in the order D0, D4, D3, D5.
 
 Kaggle: import `notebooks/c2_v2_kaggle.ipynb`, set GPU T4 x2, Internet on and the `HF_TOKEN`
 secret, then *Save Version > Save & Run All (Commit)*. Each GPU takes the next free model.

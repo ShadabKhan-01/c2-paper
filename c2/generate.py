@@ -16,7 +16,7 @@ from c2.utils import append_jsonl, read_jsonl, repair_tail, sha256_text, write_j
 
 logger = logging.getLogger(__name__)
 
-GEN_MODES = ("D0", "D4", "D5", "D3")   # D3 last: it needs D0. D1 and D2 need no model.
+GEN_MODES = ("D0", "D4", "D3", "D5")   # D3 needs D0; D5 (slowest) last. D1, D2 need no model.
 
 
 def gen_path(out: Path, model: str, set_name: str, mode: str) -> Path:

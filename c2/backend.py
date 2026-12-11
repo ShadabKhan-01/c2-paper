@@ -16,6 +16,43 @@ logger = logging.getLogger(__name__)
 TURN_END = ("<|eot_id|>", "<|im_end|>", "<end_of_turn>")
 
 
+def chunked_prefill(orig, chunk: int, active):
+    """Wrap an attention function so a long prompt is attended in blocks of ``chunk`` rows.
+
+    Each query row's softmax sees the same keys and the same causal mask as in one call, so the
+    result is the same attention; only the peak memory changes (``chunk`` x prompt instead of
+    prompt x prompt per head and beam). Used for D5: on a T4, 4 beams x ~2,500-token few-shot
+    prompts made SDPA fall back to its math kernel and run out of memory. ``active()`` says
+    whether to chunk; decoding steps (one query row) are never chunked.
+    """
+    def attend(module, query, key, value, attention_mask, **kw):
+        import torch
+
+        q_len = query.shape[2]
+        if not active() or q_len <= chunk:
+            return orig(module, query, key, value, attention_mask, **kw)
+        kw.pop("is_causal", None)
+        if attention_mask is None:
+            # Same as SDPA's own causal path: prefill from an empty cache, keys cut to the prompt.
+            key, value = key[:, :, :q_len], value[:, :, :q_len]
+        outs = []
+        for s in range(0, q_len, chunk):
+            e = min(s + chunk, q_len)
+            if attention_mask is None:
+                rows = torch.arange(s, e, device=query.device)[:, None]
+                cols = torch.arange(key.shape[2], device=query.device)[None, :]
+                mask = (cols <= rows).view(1, 1, e - s, key.shape[2])
+            elif attention_mask.shape[-2] == q_len:
+                mask = attention_mask[:, :, s:e, :]
+            else:
+                mask = attention_mask
+            out, _ = orig(module, query[:, :, s:e], key, value, mask, is_causal=False, **kw)
+            outs.append(out)                  # (batch, rows, heads, dim)
+        return torch.cat(outs, dim=1), None
+
+    return attend
+
+
 @dataclass
 class GenOut:
     text: str
@@ -33,8 +70,11 @@ class HFBackend:
 
     name = "hf"
 
-    def __init__(self, hf_id: str, quant: dict, system: str | None = None) -> None:
+    def __init__(self, hf_id: str, quant: dict, system: str | None = None,
+                 prefill_chunk: int = 0) -> None:
         self.hf_id, self.quant, self.system = hf_id, quant, system
+        self.prefill_chunk = prefill_chunk      # 0: never chunk
+        self._beam = False                      # True while a D5 (beam) call runs
         self.model: Any = None
         self.tok: Any = None
         self.eos_ids: list[int] = []
@@ -70,6 +110,16 @@ class HFBackend:
             use_safetensors=True,
         )
         self.model.eval()
+        if self.prefill_chunk:
+            from transformers import AttentionInterface
+
+            impl = self.model.config._attn_implementation
+            orig = AttentionInterface._global_mapping.get(impl)
+            if orig is None:
+                logger.warning("Attention %s not wrapped; D5 prefill is not chunked", impl)
+            else:
+                AttentionInterface.register(
+                    impl, chunked_prefill(orig, self.prefill_chunk, lambda: self._beam))
 
     # ------------------------------------------------------------- tokenizer side
 
@@ -113,6 +163,7 @@ class HFBackend:
             temperature=None, top_p=None, top_k=None, repetition_penalty=1.0,
             return_dict_in_generate=True, **extra,
         )
+        self._beam = num_beams > 1
         t0 = time.perf_counter()
         try:
             with torch.no_grad():
@@ -126,6 +177,7 @@ class HFBackend:
             with torch.no_grad():
                 out = self.model.generate(**kwargs)
         seconds = time.perf_counter() - t0
+        self._beam = False
         ids = out.sequences[0, n_prompt:].tolist()
         del out
         if num_beams > 1:
@@ -208,4 +260,5 @@ def make_backend(kind: str, cfg: dict, model: str, vocab_codes: list[str]):
     if kind == "mock":
         return MockBackend(vocab_codes)
     return HFBackend(cfg["models"][model]["hf_id"], model_quant(cfg, model),
-                     cfg["models"][model].get("system"))
+                     cfg["models"][model].get("system"),
+                     cfg["decoding"].get("prefill_chunk", 0))
