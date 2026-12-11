@@ -107,16 +107,29 @@ class HFBackend:
         extra: dict[str, Any] = {}
         if tree is not None:
             extra["prefix_allowed_tokens_fn"] = tree.hook(n_prompt)
+        kwargs = dict(
+            **enc, do_sample=False, num_beams=num_beams, max_new_tokens=max_new_tokens,
+            eos_token_id=self.eos_ids, pad_token_id=self.tok.pad_token_id,
+            temperature=None, top_p=None, top_k=None, repetition_penalty=1.0,
+            return_dict_in_generate=True, **extra,
+        )
         t0 = time.perf_counter()
-        with torch.no_grad():
-            out = self.model.generate(
-                **enc, do_sample=False, num_beams=num_beams, max_new_tokens=max_new_tokens,
-                eos_token_id=self.eos_ids, pad_token_id=self.tok.pad_token_id,
-                temperature=None, top_p=None, top_k=None, repetition_penalty=1.0,
-                return_dict_in_generate=True, **extra,
-            )
+        try:
+            with torch.no_grad():
+                out = self.model.generate(**kwargs)
+        except torch.cuda.OutOfMemoryError:
+            # Long prompt x 4 beams can fail on a fragmented T4; free the cache, try once more.
+            logger.warning("Out of GPU memory (%d prompt tokens, %d beams); retrying once",
+                           n_prompt, num_beams)
+            torch.cuda.empty_cache()
+            t0 = time.perf_counter()
+            with torch.no_grad():
+                out = self.model.generate(**kwargs)
         seconds = time.perf_counter() - t0
         ids = out.sequences[0, n_prompt:].tolist()
+        del out
+        if num_beams > 1:
+            torch.cuda.empty_cache()
         for i, t in enumerate(ids):
             if t in self.eos_ids:
                 ids = ids[:i + 1]       # drop padding after the end token

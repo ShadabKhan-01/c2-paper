@@ -76,7 +76,8 @@ def on_gpus(command: str, models: list[str], run: str, extra: str = "",
 
     def start(gpu: int, model: str) -> None:
         log = logs / f"{model}_{command}.log"
-        env = {**os.environ, "CUDA_VISIBLE_DEVICES": str(gpu)}
+        env = {"PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+               **os.environ, "CUDA_VISIBLE_DEVICES": str(gpu)}
         cmd = [sys.executable, "-m", "c2.cli", command, "--model", model, "--out", run,
                *extra.split()]
         if deadline:

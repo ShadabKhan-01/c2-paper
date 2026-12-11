@@ -106,6 +106,8 @@ def cmd_run(args, cfg, vocab) -> int:
     deadline = time.time() + 60 * args.max_minutes if args.max_minutes else None
     for s in sets:
         for mode in sorted(modes, key=GEN_MODES.index):
+            if deadline and time.time() > deadline:
+                break                  # later modes (D3 needs all of D0) wait for the next run
             run_mode(b, cfg, vocab, vocab_hash, tree, args.out, args.model, s, mode,
                      args.split, args.limit, deadline)
     if deadline and time.time() > deadline:

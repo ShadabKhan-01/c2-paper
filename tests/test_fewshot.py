@@ -86,3 +86,31 @@ def test_nothing_starts_after_the_deadline(monkeypatch, tmp_path, capsys) -> Non
     kaggle.on_gpus("make-data", ["qwen", "gemma"], str(tmp_path), every=0, deadline=1.0)
     out = capsys.readouterr().out
     assert "Started" not in out and out.count("not started") == 2
+
+
+def test_time_limit_mid_d0_skips_d3_without_error(tmp_path, capsys) -> None:
+    """Kaggle run 1: the limit stopped D0 part-way and D3 then raised an error."""
+    out = tmp_path / "mock_v2"
+    assert cli.main(["make-data", "--config", V2]) == 0
+    args = ["run", "--config", V2, "--out", str(out), "--backend", "mock", "--model", "qwen",
+            "--set", "stress", "--modes", "D0,D3"]
+    assert cli.main([*args, "--limit", "3"]) == 0                 # D0 only part done
+    assert cli.main([*args, "--max-minutes", "0.000001"]) == 0     # limit already reached
+    assert "STOPPED AT TIME LIMIT" in capsys.readouterr().out
+    assert not gen_path(out, "qwen", "stress", "D3").exists() or \
+        len(read_jsonl(gen_path(out, "qwen", "stress", "D3"))) <= 3
+
+
+def test_gpu_processes_get_the_memory_setting(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(kaggle, "gpu_count", lambda: 1)
+    monkeypatch.delenv("PYTORCH_CUDA_ALLOC_CONF", raising=False)
+    seen: list[dict] = []
+    real = kaggle.subprocess.Popen
+
+    def spy(cmd, env, **kw):
+        seen.append(env)
+        return real(cmd, env=env, **kw)
+
+    monkeypatch.setattr(kaggle.subprocess, "Popen", spy)
+    kaggle.on_gpus("dev-report", ["qwen"], str(tmp_path), every=0)
+    assert seen[0]["PYTORCH_CUDA_ALLOC_CONF"] == "expandable_segments:True"
